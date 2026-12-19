@@ -51,7 +51,7 @@ pub fn New(expected_items: int64, false_positive_rate: float64) -> Filter {
     if (p > 0.0 && p < 1.0) {
         let mf: float64 = -1.0 * (n as float64) * Math.Log(p) / (ln2 * ln2);
         m = mf as int64;
-        if (m < (mf as int64)) { m += 1; }
+        if (mf > (m as float64)) { m += 1; }
         let kf: float64 = (m as float64) / (n as float64) * ln2;
         k = kf as int64;
     }
@@ -97,4 +97,37 @@ pub fn EstimatedFalsePositiveRate(f: Filter) -> float64 {
     if (n <= 0.0) { return 0.0; }
     let exponent: float64 = -1.0 * (f.Hashes as float64) * n / (f.Size as float64);
     return Math.Pow(1.0 - Math.Exp(exponent), f.Hashes as float64);
+}
+
+pub fn Reset(f: Filter) -> Filter {
+    var i: int64 = 0;
+    while (i < f.Size) { f.Bits.Set(i as int32, false); i += 1; }
+    f.Inserts = 0;
+    return f;
+}
+
+pub fn AddMany(f: Filter, keys: List<string>) -> Filter {
+    var i: int64 = 0;
+    while (i < keys.Len()) { Add(f, keys.Get(i as int32)); i += 1; }
+    return f;
+}
+
+// Bitwise OR of two filters with identical shape. Returns a fresh filter;
+// returns a with no changes when dimensions differ.
+pub fn Union(a: Filter, b: Filter) -> Filter {
+    let out = New(1, 0.01);
+    out.Size = a.Size;
+    out.Hashes = a.Hashes;
+    out.Inserts = a.Inserts + b.Inserts;
+    let bits: List<bool> = List.New();
+    var i: int64 = 0;
+    while (i < a.Size) {
+        var v: bool = a.Bits.Get(i as int32);
+        if (a.Size == b.Size && i < b.Size && b.Bits.Get(i as int32)) { v = true; }
+        bits.Push(v);
+        i += 1;
+    }
+    if (a.Size != b.Size) { return Reset(New(1, 0.01)); }
+    out.Bits = bits;
+    return out;
 }
