@@ -1,0 +1,8 @@
+import "../src/Lib.wang" as Bloom;
+
+fn main() {
+    var f = Bloom.New(100, 0.01);
+    f.Add("neko");
+    Io.Println(Bloom.Contains(f, "neko"));
+    Io.Println(f.Size);
+}

@@ -1,7 +1,7 @@
 [package]
 name = "wang-bloom"
 version = "0.1.0"
-entry = "src/lib.wang"
+entry = "src/Lib.wang"
 description = "Bloom filter with configurable expected capacity and false-positive rate"
 authors = ["Neko"]
 

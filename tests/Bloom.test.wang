@@ -1,70 +1,91 @@
-import "../src/lib.wang" as bloom;
+import "../src/Lib.wang" as Bloom;
 
 @Test
-fn has_no_false_negatives() {
-    var f = bloom.New(100, 0.01);
-    f = bloom.Add(f, "neko");
-    f = bloom.Add(f, "wang");
-    f = bloom.Add(f, "中文键");
-    Assert(bloom.Contains(f, "neko"));
-    Assert(bloom.Contains(f, "wang"));
-    Assert(bloom.Contains(f, "中文键"));
+fn HasNoFalseNegatives() {
+    var f = Bloom.New(100, 0.01);
+    f.Add("neko");
+    f.Add("wang");
+    f.Add("中文键");
+    Assert(Bloom.Contains(f, "neko"));
+    Assert(Bloom.Contains(f, "wang"));
+    Assert(Bloom.Contains(f, "中文键"));
 }
 
 @Test
-fn absent_key_usually_misses() {
-    var f = bloom.New(1000, 0.01);
-    f = bloom.Add(f, "alpha");
+fn AbsentKeyUsuallyMisses() {
+    var f = Bloom.New(1000, 0.01);
+    f.Add("alpha");
     var misses: int64 = 0;
-    let probes = "beta,gamma,delta,epsilon,zeta,eta,theta,iota,kappa,lambda";
-    let arr = probes.Split(",");
+    const probes = "beta,gamma,delta,epsilon,zeta,eta,theta,iota,kappa,lambda";
+    const arr = probes.Split(",");
     var i: int64 = 0;
     while (i < arr.Len()) {
-        if (!bloom.Contains(f, arr.Get(i as int32))) { misses += 1; }
+        if (!Bloom.Contains(f, arr.Get(i as int32))) { misses += 1; }
         i += 1;
     }
     Assert(misses >= 8);
 }
 
 @Test
-fn sizing_scales_with_capacity_and_rate() {
-    var a = bloom.New(100, 0.01);
-    let b = bloom.New(1000, 0.01);
-    let c = bloom.New(100, 0.0001);
+fn SizingScalesWithCapacityAndRate() {
+    var a = Bloom.New(100, 0.01);
+    const b = Bloom.New(1000, 0.01);
+    const c = Bloom.New(100, 0.0001);
     Assert(b.Size > a.Size);
     Assert(c.Size > a.Size);
     Assert(c.Hashes >= a.Hashes);
 }
 
 @Test
-fn estimates_false_positive_rate() {
-    var f = bloom.New(100, 0.01);
-    Assert(bloom.EstimatedFalsePositiveRate(f) == 0.0);
+fn EstimatesFalsePositiveRate() {
+    var f = Bloom.New(100, 0.01);
+    Assert(Bloom.EstimatedFalsePositiveRate(f) == 0.0);
     var i: int64 = 0;
     while (i < 100) {
-        f = bloom.Add(f, "item-{i}");
+        f.Add("item-{i}");
         i += 1;
     }
-    let rate: float64 = bloom.EstimatedFalsePositiveRate(f);
+    const rate: float64 = Bloom.EstimatedFalsePositiveRate(f);
     Assert(rate > 0.0);
     Assert(rate < 0.05);
 }
 
 @Test
-fn union_reset_and_many_preserve_membership() {
-    var a = bloom.New(100, 0.01);
-    var b = bloom.New(100, 0.01);
+fn UnionResetAndManyPreserveMembership() {
+    var a = Bloom.New(100, 0.01);
+    var b = Bloom.New(100, 0.01);
     // New(expected,rate) is deterministic; align shape explicitly for union test.
     b.Size = a.Size;
     b.Hashes = a.Hashes;
-    let bitsB: List<bool> = List.New();
+    const bitsB: List<bool> = List.New();
     var i: int64 = 0;
     while (i < a.Size) { bitsB.Push(false); i += 1; }
     b.Bits = bitsB;
-    bloom.Add(a, "alpha");
-    bloom.Add(b, "beta");
-    let u = bloom.Union(a, b);
-    Assert(bloom.Contains(u, "alpha") && bloom.Contains(u, "beta"));
-    bloom.Reset(u);
-    Assert(!bloom.Contains(u, "alpha") && u.Inserts == 0);
+    a.Add("alpha");
+    b.Add("beta");
+    var u = Bloom.Union(a, b);
+    Assert(Bloom.Contains(u, "alpha") && Bloom.Contains(u, "beta"));
+    u.Reset();
+    Assert(!Bloom.Contains(u, "alpha") && u.Inserts == 0);
+}
+
+@Test
+fn UnionIncompatibleCopiesAndIndependentReset() {
+    const a = Bloom.New(50, 0.01);
+    const b = Bloom.New(500, 0.01);
+    a.Add("alpha");
+    b.Add("beta");
+    const u = Bloom.Union(a, b);
+    AssertEq(u.Size, a.Size);
+    AssertEq(u.Hashes, a.Hashes);
+    AssertEq(u.Inserts, a.Inserts);
+    Assert(Bloom.Contains(u, "alpha"));
+    u.Reset();
+    Assert(Bloom.Contains(a, "alpha"));
+    const c = Bloom.New(50, 0.01);
+    c.Hashes += 1;
+    c.Add("gamma");
+    const v = Bloom.Union(a, c);
+    AssertEq(v.Inserts, a.Inserts);
+    Assert(Bloom.Contains(v, "alpha"));
 }
